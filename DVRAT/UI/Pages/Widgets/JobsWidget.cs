@@ -34,6 +34,9 @@ namespace DVRAT
         private Dictionary<string, string> _carJobs = new Dictionary<string, string>();
         // Null without a plan.
         private PlanProgress _tracker;
+        // Jobs of the plan that Persistent Jobs changed after the plan was made, from JobChanges.
+        private int _planStamp;
+        private List<string> _outdated = new List<string>();
 
         /// <summary>Page variable that keeps the open tab.</summary>
         private const string TabVar = "jobsTab";
@@ -63,6 +66,12 @@ namespace DVRAT
         {
             // The plan is tracked on every tab so steps done meanwhile are ticked off.
             bool planChanged = TrackPlan(context);
+            var outdated = JobChanges.ChangedAfter(_planStamp, _carJobs.Values);
+            if (outdated.Count != _outdated.Count)
+            {
+                _outdated = outdated;
+                planChanged = true;
+            }
             if (_tab != Tab.Plan)
                 _list?.SetRows(JobsOnTab(context.Jobs), (cells, job) => JobRow(cells, context, job));
             else if (planChanged && !_planning)
@@ -134,6 +143,9 @@ namespace DVRAT
         {
             if (_list == null) return;
             var lines = new List<(string text, Color color)>();
+            if (_outdated.Count > 0)
+                lines.Add(($"Persistent Jobs changed the tracks or cars of {string.Join(", ", _outdated)}. Press Calculate to plan again.",
+                    Theme.Warning));
             if (_tracker != null && _tracker.Failed)
                 lines.Add(("Not done as planned. Press Calculate to plan from here.", Theme.Warning));
             if (_plan != null)
@@ -190,6 +202,9 @@ namespace DVRAT
             _notes = input.Notes;
             _routes = input.Routes;
             _tracker = null;
+            JobChanges.Listen();
+            _planStamp = JobChanges.Stamp;
+            _outdated = new List<string>();
             _carJobs = active.SelectMany(j => j.Cars.Select(c => (car: c.Id, job: j.JobId)))
                 .GroupBy(p => p.car).ToDictionary(g => g.Key, g => g.First().job);
             if (input.Error != null)
