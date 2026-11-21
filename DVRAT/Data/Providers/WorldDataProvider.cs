@@ -300,7 +300,7 @@ namespace DVRAT
                 tracks[railTrack] = (space, Vector3.Dot(direction, yardAxis.Value) < 0f);
                 data.StationTracks.Add(space);
             }
-            data.StationTracks.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            data.StationTracks.Sort((a, b) => NaturalOrder.Instance.Compare(a.Id, b.Id));
             if (tracks.Count == 0) return;
 
             var train = car != null && car.trainset != null ? new HashSet<TrainCar>(car.trainset.cars) : new HashSet<TrainCar>();

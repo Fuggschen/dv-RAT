@@ -120,7 +120,7 @@ namespace DVRAT
             var tracks = context.World?.StationTracks ?? new List<TrackSpace>();
             var groups = tracks
                 .GroupBy(t => t.Group)
-                .OrderBy(g => g.Key, System.StringComparer.Ordinal)
+                .OrderBy(g => g.Key, NaturalOrder.Instance)
                 .Select(g => (IReadOnlyList<System.Action<IRowCells>>)
                     new System.Action<IRowCells>[] { cells => GroupHeading(cells, g.Key) }
                     .Concat(g.Select(t => (System.Action<IRowCells>)(cells => TrackRow(cells, t, context))))

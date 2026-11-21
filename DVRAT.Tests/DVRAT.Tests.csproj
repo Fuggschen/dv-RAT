@@ -30,6 +30,7 @@
     <Compile Include="..\DVRAT\Data\TabletSession.cs" Link="Linked\TabletSession.cs" />
     <Compile Include="..\DVRAT\Data\ResourceRates.cs" Link="Linked\ResourceRates.cs" />
     <Compile Include="..\DVRAT\Data\SignalLoad.cs" Link="Linked\SignalLoad.cs" />
+    <Compile Include="..\DVRAT\Data\NaturalOrder.cs" Link="Linked\NaturalOrder.cs" />
     <Compile Include="..\DVRAT\UI\Kit\Format.cs" Link="Linked\Format.cs" />
     <Compile Include="..\DVRAT\UI\Kit\Pagination.cs" Link="Linked\Pagination.cs" />
     <Compile Include="..\DVRAT\UI\Kit\SoftKeySlots.cs" Link="Linked\SoftKeySlots.cs" />
