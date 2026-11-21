@@ -41,6 +41,16 @@ namespace DVRAT
 
         public bool Finished => Current >= _states.Length;
 
+        /// <summary>Takes over the step states of a saved plan. Extra or missing states are ignored or stay pending.</summary>
+        public void Restore(IReadOnlyList<StepState> states)
+        {
+            for (int step = 0; step < _states.Length; step++)
+                _states[step] = states != null && step < states.Count ? states[step] : StepState.Pending;
+            Current = 0;
+            while (Current < _states.Length && _states[Current] == StepState.Done)
+                Current++;
+        }
+
         /// <summary>Returns true when a step changed its state. Several steps can complete at once.</summary>
         /// <param name="trackOf">Track a car stands on, null when unknown or moving.</param>
         public bool Update(IEnumerable<string> train, Func<ShuntingPlanner.Move, bool> served, Func<string, string> trackOf)

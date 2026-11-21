@@ -42,6 +42,38 @@ public class PlanProgressTests
     }
 
     [Fact]
+    public void SavedPlanComesBackWithItsProgress()
+    {
+        var progress = new PlanProgress(new string[0], Moves);
+        Update(progress, "A1", "A2", "B1");
+        var session = new TabletSession
+        {
+            SavedPlan = new SavedPlan
+            {
+                Plan = new Plan { Moves = Moves, ProvenOptimal = true },
+                Notes = { ParkTracks.ParkedNote },
+                CarJobs = { ["A1"] = "HB-SL-01" },
+                Steps = progress.States.ToList(),
+            },
+        };
+
+        var saved = TabletSession.FromJson(Newtonsoft.Json.Linq.JObject.Parse(session.ToJson().ToString())).SavedPlan;
+        var restored = new PlanProgress(saved.Consist, saved.Plan.Moves);
+        restored.Restore(saved.Steps);
+
+        Assert.Equal(Moves.Select(m => (m.Kind, m.Track, string.Join(" ", m.Cars))),
+            saved.Plan.Moves.Select(m => (m.Kind, m.Track, string.Join(" ", m.Cars))));
+        Assert.True(saved.Plan.ProvenOptimal);
+        Assert.Equal(new[] { ParkTracks.ParkedNote }, saved.Notes);
+        Assert.Equal("HB-SL-01", saved.CarJobs["A1"]);
+        Assert.Equal(progress.States, restored.States);
+        Assert.Equal(2, restored.Current);
+        // Tracking goes on from the restored step.
+        Update(restored, "A1", "A2");
+        Assert.Equal(3, restored.Current);
+    }
+
+    [Fact]
     public void CatchesUpOnSeveralStepsAtOnce()
     {
         var progress = new PlanProgress(new string[0], Moves);

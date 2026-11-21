@@ -78,6 +78,78 @@ namespace DVRAT
         }
 
         /// <summary>
+        /// Nodes a train can drive onto with its cars in front, starting with its cars pointing the way of
+        /// <paramref name="startNode"/>. Driving either way never moves the cars to the loco's other side; only a loop
+        /// or wye turns the train. On node (track, forward) the cars face the track's out end, so they couple at its in end.
+        /// </summary>
+        /// <param name="areaOf">
+        /// Area of each track, e.g. the station it lies near, or -1 outside any. While working in an area the train
+        /// stays in it: at the station it starts in, and at every other after arriving there by any way. Null lets it
+        /// use the whole network.
+        /// </param>
+        /// <param name="areas">How many areas <paramref name="areaOf"/> numbers, from 0.</param>
+        public HashSet<int> CarsFirstEntries(int startNode, Func<int, int> areaOf = null, int areas = 0)
+        {
+            var entries = new HashSet<int>();
+            if (areaOf == null)
+            {
+                Within(new[] { (startNode, true) }, _ => true);
+                return entries;
+            }
+
+            int home = areaOf(startNode / 2);
+            if (home >= 0)
+                Within(new[] { (startNode, true) }, track => areaOf(track) == home);
+            for (int area = 0; area < areas; area++)
+            {
+                if (area == home) continue;
+                // Where the train first gets into the area, in each way it can arrive.
+                var arrivals = new List<(int, bool)>();
+                var outside = new HashSet<int> { startNode };
+                var drive = new Queue<int>();
+                drive.Enqueue(startNode);
+                while (drive.Count > 0)
+                    foreach (var (next, carsFirst) in Moves(drive.Dequeue()))
+                    {
+                        if (areaOf(next / 2) == area)
+                            arrivals.Add((next, carsFirst));
+                        else if (outside.Add(next))
+                            drive.Enqueue(next);
+                    }
+                int inside = area;
+                Within(arrivals, track => areaOf(track) == inside);
+            }
+            return entries;
+
+            void Within(IEnumerable<(int node, bool carsFirst)> starts, Func<int, bool> allowed)
+            {
+                var seen = new HashSet<int>();
+                var queue = new Queue<int>();
+                void Visit(int node, bool carsFirst)
+                {
+                    if (carsFirst) entries.Add(node);
+                    if (seen.Add(node)) queue.Enqueue(node);
+                }
+                foreach (var (node, carsFirst) in starts)
+                    Visit(node, carsFirst);
+                while (queue.Count > 0)
+                    foreach (var (next, carsFirst) in Moves(queue.Dequeue()))
+                        if (allowed(next / 2))
+                            Visit(next, carsFirst);
+            }
+        }
+
+        /// <summary>Nodes one drive away: with the cars in front the train moves the way they point, with the loco in front the other way.</summary>
+        private IEnumerable<(int node, bool carsFirst)> Moves(int node)
+        {
+            foreach (var edge in _edges[node])
+                yield return (edge.To, true);
+            // The cars keep pointing back.
+            foreach (var edge in _edges[node ^ 1])
+                yield return (edge.To ^ 1, false);
+        }
+
+        /// <summary>
         /// Cheapest way from any start node onto any destination track, or null. A reversal costs <paramref name="reversePenalty"/> meters.
         /// Yard tracks are only entered when a destination or in <paramref name="passable"/>.
         /// </summary>

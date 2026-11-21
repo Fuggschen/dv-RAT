@@ -157,6 +157,9 @@ namespace DVRAT
 
         /// <summary>Boarding or alighting at a Passenger Jobs stop, with the cars still coupled.</summary>
         public bool Passengers { get; set; }
+
+        /// <summary>The job task the leg belongs to. The game loads or unloads a task's cars only when all of them stand at the warehouse.</summary>
+        public string Group { get; set; }
     }
 
     public enum JobState

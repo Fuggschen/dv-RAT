@@ -17,6 +17,7 @@
     <Compile Include="..\DVRAT\Data\Planning\StationDistances.cs" Link="Linked\StationDistances.cs" />
     <Compile Include="..\DVRAT\Data\Planning\ShuntingPlanner.cs" Link="Linked\ShuntingPlanner.cs" />
     <Compile Include="..\DVRAT\Data\Planning\PlanProgress.cs" Link="Linked\PlanProgress.cs" />
+    <Compile Include="..\DVRAT\Data\Planning\ParkTracks.cs" Link="Linked\ParkTracks.cs" />
     <Compile Include="..\DVRAT\Data\Route\RouteProfile.cs" Link="Linked\RouteProfile.cs" />
     <Compile Include="..\DVRAT\Data\Route\SpeedHistory.cs" Link="Linked\SpeedHistory.cs" />
     <Compile Include="..\DVRAT\Data\Route\EventHistory.cs" Link="Linked\EventHistory.cs" />

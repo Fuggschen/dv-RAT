@@ -30,6 +30,90 @@ public class TrackGraphTests
         graph.FindPath(new[] { TrackGraph.Node(startTrack, forward) }, new HashSet<int>(destinations), 1000, CancellationToken.None);
 
     [Fact]
+    public void CarsPointingAtTheSwitchCanCoupleOnBothBranches()
+    {
+        var graph = Wye(out int a, out int b, out int c);
+
+        var entries = graph.CarsFirstEntries(TrackGraph.Node(a, true));
+
+        Assert.Contains(TrackGraph.Node(b, true), entries);
+        Assert.Contains(TrackGraph.Node(c, true), entries);
+    }
+
+    [Fact]
+    public void CarsPointingAwayNeverReachTheBranchesCarsFirst()
+    {
+        // Without a loop the train can drive onto B and C only with the loco in front.
+        var graph = Wye(out int a, out int b, out int c);
+
+        var entries = graph.CarsFirstEntries(TrackGraph.Node(a, false));
+
+        Assert.DoesNotContain(TrackGraph.Node(b, true), entries);
+        Assert.DoesNotContain(TrackGraph.Node(c, true), entries);
+        Assert.DoesNotContain(TrackGraph.Node(b, false), entries);
+    }
+
+    // A station track S whose out end leads into a balloon loop L, which turns the train round onto S.
+    private static TrackGraph Loop(out int s, out int l)
+    {
+        var graph = new TrackGraph();
+        s = graph.AddTrack("S", 300, 0);
+        l = graph.AddTrack("L", 800, 0);
+        graph.Connect(s, true, l, true, junction: 0, branch: 0);
+        graph.Connect(s, true, l, false, junction: 0, branch: 1);
+        graph.Connect(l, true, s, false);
+        graph.Connect(l, false, s, false);
+        return graph;
+    }
+
+    [Fact]
+    public void LoopTurnsTheTrain()
+    {
+        var graph = Loop(out int s, out _);
+
+        var entries = graph.CarsFirstEntries(TrackGraph.Node(s, true));
+
+        Assert.Contains(TrackGraph.Node(s, false), entries);
+    }
+
+    [Fact]
+    public void LoopOutsideTheAreaIsNotUsed()
+    {
+        var graph = Loop(out int s, out _);
+
+        var entries = graph.CarsFirstEntries(TrackGraph.Node(s, true), track => track == s ? 0 : -1, 1);
+
+        Assert.DoesNotContain(TrackGraph.Node(s, false), entries);
+    }
+
+    [Fact]
+    public void TrainFromOutsideMayArriveEitherWay()
+    {
+        var graph = Loop(out int s, out int l);
+
+        // Starting on the loop, the train can come onto S cars first in both directions.
+        var entries = graph.CarsFirstEntries(TrackGraph.Node(l, true), track => track == s ? 0 : -1, 1);
+
+        Assert.Contains(TrackGraph.Node(s, false), entries);
+    }
+
+    [Fact]
+    public void TrainDrivesToTheNextStationOutsideBothAreas()
+    {
+        // S1 ==> M ==> S2, one station at each end of a line.
+        var graph = new TrackGraph();
+        int s1 = graph.AddTrack("S1", 300, 0), m = graph.AddTrack("M", 5000, 0), s2 = graph.AddTrack("S2", 300, 0);
+        graph.Connect(s1, true, m, true);
+        graph.Connect(m, true, s2, true);
+        graph.Connect(s2, false, m, false);
+        graph.Connect(m, false, s1, false);
+
+        var entries = graph.CarsFirstEntries(TrackGraph.Node(s1, true), track => track == s1 ? 0 : track == s2 ? 1 : -1, 2);
+
+        Assert.Contains(TrackGraph.Node(s2, true), entries);
+    }
+
+    [Fact]
     public void FacingMoveReportsRequiredBranch()
     {
         var graph = Wye(out int a, out _, out int c);

@@ -16,8 +16,8 @@ namespace DVRAT
         private const int EntryFont = 15;
         private const int StepRowsPerScreen = 9;
 
-        /// <summary>Search states stored before falling back to a quick plan. About 200 MB at most.</summary>
-        private const int MaxSearchNodes = 150000;
+        /// <summary>Search states stored before falling back to a quick plan. About 300 MB at most.</summary>
+        private const int MaxSearchNodes = 1000000;
 
         private Tab _tab = Tab.Accepted;
         private PagedList _list;
@@ -34,6 +34,12 @@ namespace DVRAT
         private Dictionary<string, string> _carJobs = new Dictionary<string, string>();
         // Null without a plan.
         private PlanProgress _tracker;
+        // Train when the plan was made, kept for saving.
+        private List<string> _consist = new List<string>();
+        // Jobs of the plan that end on their loading track, see ShuntingInput.ParkedJobs.
+        private HashSet<string> _parkedJobs = new HashSet<string>();
+        // Jobs of the plan still taken, so a handed-in job's reminder turns green.
+        private HashSet<string> _openJobs = new HashSet<string>();
         // Jobs of the plan that Persistent Jobs changed after the plan was made, from JobChanges.
         private int _planStamp;
         private List<string> _outdated = new List<string>();
@@ -66,6 +72,13 @@ namespace DVRAT
         {
             // The plan is tracked on every tab so steps done meanwhile are ticked off.
             bool planChanged = TrackPlan(context);
+            var open = new HashSet<string>(context.Jobs?.AcceptedJobs.Select(j => j.JobId).Where(_carJobs.ContainsValue)
+                ?? Enumerable.Empty<string>());
+            if (!open.SetEquals(_openJobs))
+            {
+                _openJobs = open;
+                planChanged = true;
+            }
             var outdated = JobChanges.ChangedAfter(_planStamp, _carJobs.Values);
             if (outdated.Count != _outdated.Count)
             {
@@ -152,10 +165,38 @@ namespace DVRAT
                 lines.AddRange(_plan.Warnings.Select(warning => (warning, Theme.Warning)));
             lines.AddRange(_notes.Select(note => (note, Theme.TextDim)));
             if (_plan != null && _plan.Error == null)
-                lines.AddRange(_plan.Moves.Select((move, i) => ($"{i + 1}. {StepText(move, _carJobs)}", StepColor(i))));
+            {
+                var handIn = HandInSteps();
+                for (int i = 0; i < _plan.Moves.Count; i++)
+                {
+                    lines.Add(($"{i + 1}. {StepText(_plan.Moves[i], _carJobs)}", StepColor(i)));
+                    foreach (string job in handIn.Where(p => p.Value == i).Select(p => p.Key))
+                        lines.Add(($"Bring in order {job}", _openJobs.Contains(job) ? Theme.Highlight : Theme.Done));
+                }
+            }
             if (_tracker != null && _tracker.Finished && _plan?.Moves.Count > 0)
                 lines.Add(("All steps done.", Theme.Done));
             _list.SetRows(lines, (cells, line) => cells.Label(line.text, color: line.color));
+        }
+
+        /// <summary>
+        /// Step after which each job is done and can be handed in: its last step, or for a job that ends on its loading
+        /// track the last load there, since its cars are parked elsewhere afterwards.
+        /// </summary>
+        private Dictionary<string, int> HandInSteps()
+        {
+            var steps = new Dictionary<string, int>();
+            for (int i = 0; i < _plan.Moves.Count; i++)
+            {
+                var move = _plan.Moves[i];
+                foreach (string car in move.Cars)
+                {
+                    if (!_carJobs.TryGetValue(car, out string job)) continue;
+                    if (_parkedJobs.Contains(job) && move.Kind != ShuntingPlanner.MoveKind.Serve && steps.ContainsKey(job)) continue;
+                    steps[job] = i;
+                }
+            }
+            return steps;
         }
 
         private Color StepColor(int step)
@@ -174,8 +215,7 @@ namespace DVRAT
             if (_plan == null) return "";
             if (_plan.Error != null) return _plan.Error;
             if (_plan.Moves.Count == 0) return "Nothing to shunt.";
-            string kind = _plan.ProvenOptimal ? "fewest possible" : "search limit hit, not proven to be the fewest";
-            return $"{_plan.Moves.Count} moves ({kind})";
+            return $"{_plan.Moves.Count} moves";
         }
 
         private void Calculate(PageContext context)
@@ -229,8 +269,8 @@ namespace DVRAT
                 {
                     if (input.Graph != null)
                         input.Routes.Meters = StationDistances.Compute(input.Graph, input.PlaceTracks, token);
-                    plan = ShuntingPlanner.Solve(input.Consist, input.Waiting, input.Cars, MaxSearchNodes, p => _progress = p, token,
-                        input.TrackSpace, input.Routes);
+                    plan = ShuntingPlanner.SolveEitherSide(input.Consist, input.Waiting, input.Cars, MaxSearchNodes, p => _progress = p,
+                        token, input.TrackSpace, input.Routes, input.Closed, input.OtherClosed, input.OtherWaiting, input.Through);
                 }
                 catch (OperationCanceledException)
                 {
@@ -248,6 +288,11 @@ namespace DVRAT
                             string.Join("; ", input.Routes.Meters.Select(m => $"{m.Key.Item1}-{m.Key.Item2} {m.Value:F0}m")));
                     _planning = false;
                     _plan = plan;
+                    string side = plan.OtherSide ? input.OtherSideNote : input.SideNote;
+                    if (plan.Error == null && side != null)
+                        _notes.Insert(0, side);
+                    _consist = input.Consist;
+                    _parkedJobs = input.ParkedJobs;
                     _tracker = plan.Error == null ? new PlanProgress(input.Consist, plan.Moves) : null;
                     if (context.Navigator.Current == _pageId)
                         context.Rebuild();
@@ -269,13 +314,79 @@ namespace DVRAT
                 case ShuntingPlanner.MoveKind.PickUp:
                     return $"{move.Track}: couple {count}{range}{forJobs}";
                 default:
-                    return move.Passengers
-                        ? $"{move.Track}: Stop at Station{forJobs}"
+                    if (move.Passengers)
+                        return $"{move.Track}: Stop at Station{forJobs}";
+                    return move.PushThrough
+                        ? $"{move.Track}: push on past the end, then load or unload {count}{range}{forJobs}"
                         : $"{move.Track}: load or unload {count}{range}{forJobs}";
             }
         }
 
-        public IEnumerable<SoftKey> SoftKeys(PageContext context) => _list?.SoftKeys() ?? Enumerable.Empty<SoftKey>();
+        public IEnumerable<SoftKey> SoftKeys(PageContext context)
+        {
+            var session = context.Tablet?.Session;
+            if (_tab == Tab.Plan && session != null)
+            {
+                bool canSave = !_planning && _plan != null && _plan.Error == null;
+                yield return new SoftKey("Save Plan", canSave ? () => SavePlan(context) : (Action)null);
+                yield return new SoftKey("Load Plan", !_planning && session.SavedPlan != null ? () => LoadPlan(context) : (Action)null);
+                yield return new SoftKey("Delete Plan", !_planning && (session.SavedPlan != null || _plan != null)
+                    ? () => DeletePlan(context) : (Action)null);
+            }
+            foreach (var key in _list?.SoftKeys() ?? Enumerable.Empty<SoftKey>())
+                yield return key;
+        }
+
+        /// <summary>Keeps the plan and its step states in the tablet session, which is saved with the tablet.</summary>
+        private void SavePlan(PageContext context)
+        {
+            context.Tablet.Session.SavedPlan = new SavedPlan
+            {
+                Plan = _plan,
+                Notes = _notes.ToList(),
+                Consist = _consist.ToList(),
+                CarJobs = new Dictionary<string, string>(_carJobs),
+                ParkedJobs = _parkedJobs.ToList(),
+                Places = _routes != null ? new Dictionary<string, string>(_routes.Places) : new Dictionary<string, string>(),
+                Start = _routes?.Start,
+                Steps = _tracker?.States.ToList() ?? new List<PlanProgress.StepState>(),
+            };
+            context.Rebuild();
+        }
+
+        private void LoadPlan(PageContext context)
+        {
+            var saved = context.Tablet.Session.SavedPlan;
+            if (saved?.Plan == null) return;
+            _plan = saved.Plan;
+            _notes = saved.Notes ?? new List<string>();
+            _consist = saved.Consist ?? new List<string>();
+            _carJobs = saved.CarJobs ?? new Dictionary<string, string>();
+            _parkedJobs = new HashSet<string>(saved.ParkedJobs ?? new List<string>());
+            _routes = new ShuntingPlanner.RouteCosts { Places = saved.Places ?? new Dictionary<string, string>(), Start = saved.Start };
+            _tracker = _plan.Error == null ? new PlanProgress(_consist, _plan.Moves) : null;
+            _tracker?.Restore(saved.Steps);
+            // Only job changes after loading count, as the stamps don't survive a restart.
+            JobChanges.Listen();
+            _planStamp = JobChanges.Stamp;
+            _outdated = new List<string>();
+            context.Rebuild();
+        }
+
+        /// <summary>Removes the saved plan and clears the one shown.</summary>
+        private void DeletePlan(PageContext context)
+        {
+            context.Tablet.Session.SavedPlan = null;
+            _plan = null;
+            _notes = new List<string>();
+            _consist = new List<string>();
+            _carJobs = new Dictionary<string, string>();
+            _parkedJobs = new HashSet<string>();
+            _routes = null;
+            _tracker = null;
+            _outdated = new List<string>();
+            context.Rebuild();
+        }
 
         private static bool IsTaken(PageContext context, JobInfo job) =>
             context.Jobs?.AcceptedJobs.Any(j => j.JobId == job.JobId) ?? true;

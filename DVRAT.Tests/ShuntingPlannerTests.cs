@@ -99,11 +99,58 @@ public class ShuntingPlannerTests
     [Fact]
     public void CarOfNoJobAtTheEndIsSetAsideAndTakenBack()
     {
-        // Loco, A1, N1: dropping both at A delivers A1; N1 is coupled again.
-        var plan = Solve(new[] { "A1", "N1" }, null, Deliver("A1", "A"), NoJob("N1"));
+        // Loco, A1, N1, B1: N1 can't stay behind A1 on A, so it waits in front of B1 on B.
+        var plan = Solve(new[] { "A1", "N1", "B1" }, null, Deliver("A1", "A"), NoJob("N1"), Deliver("B1", "B"));
 
         Assert.True(plan.ProvenOptimal);
-        Assert.Equal(new[] { "Drop A A1+N1", "PickUp A N1" }, plan.Moves.Select(Describe));
+        Assert.Equal(new[] { "Drop B N1+B1", "Drop A A1", "PickUp B N1" }, plan.Moves.Select(Describe));
+    }
+
+    [Fact]
+    public void CarsInFrontArePulledAndPutBack()
+    {
+        // X1 and X2 stand between the coupling end of A and A1. They move as one block and go back to A.
+        var waiting = new Dictionary<string, List<string>> { ["A"] = new List<string> { "X1", "X2", "A1" } };
+
+        var plan = Solve(new string[0], waiting, NoJob("X1"), NoJob("X2"), Deliver("A1", "B"));
+
+        Assert.True(plan.ProvenOptimal);
+        Assert.Equal(new[] { "PickUp A X1+X2+A1", "Drop B A1", "Drop A X1+X2" }, plan.Moves.Select(Describe));
+    }
+
+    [Fact]
+    public void PullStopsAtTheLastCarToMove()
+    {
+        // B1 is delivered already and stays behind A1.
+        var waiting = new Dictionary<string, List<string>> { ["B"] = new List<string> { "A1", "B1" } };
+
+        var plan = Solve(new string[0], waiting, Deliver("A1", "A"), Deliver("B1", "B"));
+
+        Assert.Equal(new[] { "PickUp B A1", "Drop A A1" }, plan.Moves.Select(Describe));
+    }
+
+    [Fact]
+    public void TrackWithNoWayInFromThisSideIsAnError()
+    {
+        var waiting = new Dictionary<string, List<string>> { ["A"] = new List<string> { "A1" } };
+
+        var plan = ShuntingPlanner.Solve(new string[0], waiting, new[] { Deliver("A1", "B") }, 200000, null, CancellationToken.None,
+            closed: new[] { "A" });
+
+        Assert.Equal("No way onto A from this side of the train.", plan.Error);
+    }
+
+    [Fact]
+    public void EitherSideKeepsTheSideWithoutCarsInTheWay()
+    {
+        // From the other side A1 is first on A, so X stays put.
+        var waiting = new Dictionary<string, List<string>> { ["A"] = new List<string> { "X", "A1" } };
+
+        var plan = SolveEitherSide(new string[0], waiting, new[] { NoJob("X"), Deliver("A1", "B") }, 200000, null,
+            CancellationToken.None, null, null, new string[0], new string[0]);
+
+        Assert.True(plan.OtherSide);
+        Assert.Equal(new[] { "PickUp A A1", "Drop B A1" }, plan.Moves.Select(Describe));
     }
 
     [Fact]
@@ -203,12 +250,20 @@ public class ShuntingPlannerTests
         var plan = Solve(new[] { "P2", "P1" }, null, Passengers("P1", "AM"), Passengers("P2", "AM", "CW-B6LP"));
 
         Assert.Null(plan.Error);
-        Assert.Equal(new[] { "Drop AM P1", "Serve AM P2", "Drop CW-B6LP P2" }, plan.Moves.Select(Describe));
+        // Serving first is as cheap, and serves come as early as they can.
+        Assert.Equal(new[] { "Serve AM P2", "Drop AM P1", "Drop CW-B6LP P2" }, plan.Moves.Select(Describe));
     }
 }
 
 public class ShuntingPlannerLimitTests
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+
+    public ShuntingPlannerLimitTests(Xunit.Abstractions.ITestOutputHelper output)
+    {
+        _output = output;
+    }
+
     [Fact]
     public void LargeProblemStaysWithinTheStateLimit()
     {
@@ -255,11 +310,13 @@ public class ShuntingPlannerLimitTests
         System.GC.Collect();
         long before = System.GC.GetTotalMemory(true);
         long peak = before;
-        var plan = ShuntingPlanner.Solve(consist, new Dictionary<string, List<string>>(), cars, 150000,
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var plan = ShuntingPlanner.Solve(consist, new Dictionary<string, List<string>>(), cars, 1000000,
             _ => peak = System.Math.Max(peak, System.GC.GetTotalMemory(false)), CancellationToken.None);
 
         Assert.Null(plan.Error);
         long usedMb = (peak - before) / (1024 * 1024);
+        _output.WriteLine($"{usedMb} MB, {watch.Elapsed.TotalSeconds:F1} s");
         Assert.True(usedMb < 1024, $"used about {usedMb} MB");
     }
 }
@@ -359,7 +416,7 @@ public class ShuntingPlannerBatchTests
 
         Assert.Null(plan.Error);
         Assert.Single(plan.Warnings);
-        Assert.Contains("D has room for 20 m", plan.Warnings[0]);
+        Assert.Contains("D has 20m free space", plan.Warnings[0]);
         Assert.Single(plan.Moves);
     }
 
@@ -375,6 +432,105 @@ public class ShuntingPlannerBatchTests
 
         Assert.Null(plan.Error);
         Assert.Equal(new[] { "Serve W C1+C2", "Drop D1 C1+C2" }, plan.Moves.Select(m => $"{m.Kind} {m.Track} {string.Join("+", m.Cars)}"));
+    }
+
+    private static ShuntingPlanner.Car GroupLoad(string id, string group, string destination) => new ShuntingPlanner.Car
+    {
+        Id = id,
+        Length = 15f,
+        Targets =
+        {
+            new ShuntingPlanner.Target(ShuntingPlanner.TargetKind.Serve, "W", group),
+            new ShuntingPlanner.Target(ShuntingPlanner.TargetKind.Deliver, destination),
+        },
+    };
+
+    [Fact]
+    public void JobWithTwoPickupsIsLoadedInOneServe()
+    {
+        // Job A has a car on S1 and one on S2. The warehouse holds two cars, so B1 can't ride along.
+        var cars = new[] { GroupLoad("A1", "A", "D1"), GroupLoad("A2", "A", "D1"), GroupLoad("B1", "B", "D2") };
+        var waiting = new Dictionary<string, List<string>>
+        {
+            ["S1"] = new List<string> { "A1", "B1" }, ["S2"] = new List<string> { "A2" },
+        };
+
+        var plan = ShuntingPlanner.Solve(new string[0], waiting, cars, 150000, null, CancellationToken.None,
+            new Dictionary<string, float> { ["W"] = 30f });
+
+        Assert.Null(plan.Error);
+        var serves = plan.Moves.Where(m => m.Kind == ShuntingPlanner.MoveKind.Serve).ToList();
+        Assert.Contains(serves, m => m.Cars.Contains("A1") && m.Cars.Contains("A2"));
+        Assert.DoesNotContain(serves, m => m.Cars.Contains("A1") != m.Cars.Contains("A2"));
+    }
+
+    [Fact]
+    public void GroupOnTheWarehouseTrackWaitsForItsOtherCars()
+    {
+        // A1 already stands at the warehouse, but A2 has to be brought before A can be loaded.
+        var cars = new[] { GroupLoad("A1", "A", "D1"), GroupLoad("A2", "A", "D1") };
+        var waiting = new Dictionary<string, List<string>>
+        {
+            ["W"] = new List<string> { "A1" }, ["S1"] = new List<string> { "A2" },
+        };
+
+        var plan = ShuntingPlanner.Solve(new string[0], waiting, cars, 150000, null, CancellationToken.None);
+
+        Assert.Null(plan.Error);
+        var serve = Assert.Single(plan.Moves, m => m.Kind == ShuntingPlanner.MoveKind.Serve);
+        Assert.Equal(new[] { "A1", "A2" }, serve.Cars.OrderBy(c => c));
+    }
+
+    [Fact]
+    public void BatchedFallbackServesEachJobWhole()
+    {
+        // Three jobs with two pickup tracks each. A limit of 1 state stops the full search.
+        var cars = new List<ShuntingPlanner.Car>();
+        var waiting = new Dictionary<string, List<string>>();
+        foreach (string job in new[] { "A", "B", "C" })
+            for (int i = 1; i <= 2; i++)
+            {
+                var car = GroupLoad(job + i, job, "D" + job);
+                car.Job = job;
+                cars.Add(car);
+                waiting["S" + job + i] = new List<string> { car.Id };
+            }
+
+        var plan = ShuntingPlanner.Solve(new string[0], waiting, cars, 1, null, CancellationToken.None,
+            new Dictionary<string, float> { ["W"] = 60f });
+
+        Assert.Null(plan.Error);
+        Assert.False(plan.ProvenOptimal);
+        var serves = plan.Moves.Where(m => m.Kind == ShuntingPlanner.MoveKind.Serve).ToList();
+        foreach (string job in new[] { "A", "B", "C" })
+            Assert.Single(serves, m => m.Cars.Contains(job + "1") && m.Cars.Contains(job + "2"));
+        Assert.All(cars, car => Assert.Contains(plan.Moves, m => m.Kind == ShuntingPlanner.MoveKind.Drop && m.Track == car.Targets[1].Track && m.Cars.Contains(car.Id)));
+    }
+
+    [Fact]
+    public void GroupStandingAtTheWarehouseStillNeedsAServe()
+    {
+        var cars = new[] { GroupLoad("A1", "A", "D1"), GroupLoad("A2", "A", "D1") };
+        var waiting = new Dictionary<string, List<string>> { ["W"] = new List<string> { "A1", "A2" } };
+
+        var plan = ShuntingPlanner.Solve(new string[0], waiting, cars, 150000, null, CancellationToken.None);
+
+        Assert.Equal(new[] { "Serve W A1+A2", "PickUp W A1+A2", "Drop D1 A1+A2" },
+            plan.Moves.Select(m => $"{m.Kind} {m.Track} {string.Join("+", m.Cars)}"));
+    }
+
+    [Fact]
+    public void FullDestinationDoesNotLiftTheWarehouseLimit()
+    {
+        // The warehouse is also the destination and too short for both cars, so they are loaded one at a time.
+        var cars = new[] { LoadJob("C1", "W", "W"), LoadJob("C2", "W", "W") };
+        foreach (var car in cars) car.Length = 15f;
+
+        var plan = ShuntingPlanner.Solve(new[] { "C1", "C2" }, new Dictionary<string, List<string>>(), cars, 150000, null,
+            CancellationToken.None, new Dictionary<string, float> { ["W"] = 20f });
+
+        Assert.Null(plan.Error);
+        Assert.All(plan.Moves.Where(m => m.Kind == ShuntingPlanner.MoveKind.Serve), m => Assert.Single(m.Cars));
     }
 
     private static ShuntingPlanner.Car Car(string id, string destination, float length) => new ShuntingPlanner.Car

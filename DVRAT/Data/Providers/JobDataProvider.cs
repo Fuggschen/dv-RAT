@@ -192,6 +192,7 @@ namespace DVRAT
         {
             string from = TrackName(task.startTrack);
             string to = TrackName(task.destinationTrack);
+            string group = $"{info.JobId}#{info.Steps.Count}";
             int count = task.cars.Count;
             string cars = count == 1 ? "1 car" : $"{count} cars";
 
@@ -239,7 +240,7 @@ namespace DVRAT
                     carInfos[logicCar] = car;
                     info.Cars.Add(car);
                 }
-                car.Legs.Add(new JobLeg { Kind = kind, FromTrack = from, ToTrack = to, Passengers = passengers });
+                car.Legs.Add(new JobLeg { Kind = kind, FromTrack = from, ToTrack = to, Passengers = passengers, Group = group });
             }
         }
 

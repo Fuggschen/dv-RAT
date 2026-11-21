@@ -34,6 +34,9 @@ namespace DVRAT
 
         [JsonProperty("stopwatch")] public Stopwatch Stopwatch { get; set; } = new Stopwatch();
 
+        /// <summary>Shunting plan the player saved on the Jobs page. Null when none is saved.</summary>
+        [JsonProperty("savedPlan")] public SavedPlan SavedPlan { get; set; }
+
         /// <summary>Values the player changed. The rest come from <see cref="DefaultSettings"/>.</summary>
         [JsonProperty("settings")] public Dictionary<string, string> Settings { get; set; } = new Dictionary<string, string>();
 
@@ -195,6 +198,30 @@ namespace DVRAT
             session.Settings = session.Settings ?? new Dictionary<string, string>();
             return session;
         }
+    }
+
+    /// <summary>A shunting plan and how far the player got, as the Jobs page showed it.</summary>
+    public class SavedPlan
+    {
+        [JsonProperty("plan")] public ShuntingPlanner.Plan Plan { get; set; }
+
+        [JsonProperty("notes")] public List<string> Notes { get; set; } = new List<string>();
+
+        /// <summary>Train when the plan was made, from the loco outwards. Step progress is measured from it.</summary>
+        [JsonProperty("consist")] public List<string> Consist { get; set; } = new List<string>();
+
+        /// <summary>Job ID per car ID, for the step texts.</summary>
+        [JsonProperty("carJobs")] public Dictionary<string, string> CarJobs { get; set; } = new Dictionary<string, string>();
+
+        /// <summary>Jobs handed in after their last load, before their cars are parked.</summary>
+        [JsonProperty("parkedJobs")] public List<string> ParkedJobs { get; set; } = new List<string>();
+
+        /// <summary>Places and start for sending the plan's stations to the route planner.</summary>
+        [JsonProperty("places")] public Dictionary<string, string> Places { get; set; } = new Dictionary<string, string>();
+        [JsonProperty("start")] public string Start { get; set; }
+
+        /// <summary>State per step. Empty for a plan without steps.</summary>
+        [JsonProperty("steps")] public List<PlanProgress.StepState> Steps { get; set; } = new List<PlanProgress.StepState>();
     }
 
     /// <summary>Stopwatch. <c>now</c> is any clock in seconds, e.g. Time.time.</summary>
