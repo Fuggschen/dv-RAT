@@ -158,7 +158,7 @@ namespace DVRAT
         private static Dictionary<string, object> Integrations(WorldData world)
         {
             var all = world?.Integrations ?? new List<IntegrationStatus>();
-            return new Dictionary<string, object>
+            var bindings = new Dictionary<string, object>
             {
                 ["anyFailed"] = all.Any(i => i.State == IntegrationState.Failed),
                 ["list"] = all.Select(i => (object)new Dictionary<string, object>
@@ -169,6 +169,9 @@ namespace DVRAT
                     ["state"] = i.State.ToString(),
                 }).ToList(),
             };
+            foreach (string id in IntegrationIds.All)
+                bindings[id] = all.Any(i => i.Id == id && i.State == IntegrationState.Active);
+            return bindings;
         }
 
         private static Dictionary<string, object> Electric(ElectricInfo electric)

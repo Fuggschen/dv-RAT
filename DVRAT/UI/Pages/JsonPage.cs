@@ -107,6 +107,8 @@ namespace DVRAT
         private IBackStep BackStep => _widgets.Where(w => w.row != null && w.row.activeSelf).Select(w => w.widget)
             .OfType<IBackStep>().FirstOrDefault(w => w.CanGoBack);
 
+        public override bool Available => _definition.Requires.Count == 0 || _definition.Requires.Any(Integrations.IsActive);
+
         public override bool CanGoBack => BackStep != null;
 
         public override void GoBack(PageContext context) => BackStep?.GoBack(context);

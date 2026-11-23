@@ -3,6 +3,7 @@
   "title": "Power",
   "parent": "train",
   "order": 30,
+  "requires": [ "solarGadgets" ],
   "vars": { "tab": "cars" },
   "rows": [
     { "type": "text", "style": "dim", "text": "Loading train data...", "when": "!train.loaded" },

@@ -3,6 +3,7 @@
   "title": "Maintenance",
   "parent": "tracks",
   "order": 10,
+  "requires": [ "junctionMaintenance", "trackMaintenance" ],
   "vars": { "tab": "switches", "back": "switches" },
   "rows": [
     { "type": "text", "style": "dim", "text": "No station loaded.", "when": "!station.known" },
@@ -47,7 +48,7 @@
       ] }
   ],
   "softKeys": [
-    { "label": "Switches", "set": { "tab": "switches", "back": "switches" }, "enabledWhen": "page.tab!=switches" },
-    { "label": "Track damage", "set": { "tab": "tracks", "back": "tracks" }, "enabledWhen": "page.tab!=tracks" }
+    { "label": "Switches", "set": { "tab": "switches", "back": "switches" }, "when": "integrations.junctionMaintenance", "enabledWhen": "page.tab!=switches" },
+    { "label": "Track damage", "set": { "tab": "tracks", "back": "tracks" }, "when": "integrations.trackMaintenance", "enabledWhen": "page.tab!=tracks" }
   ]
 }

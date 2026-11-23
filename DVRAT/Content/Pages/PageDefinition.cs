@@ -27,6 +27,12 @@ namespace DVRAT
         /// <summary>Each visit starts with a loading bar whose length follows the radio signal.</summary>
         [JsonProperty("remote")] public bool Remote { get; set; }
 
+        /// <summary>
+        /// IDs from <see cref="IntegrationIds"/>. The page, its parent soft key and its menu entries show only while one of these mods
+        /// is active. Empty for a page that needs no other mod.
+        /// </summary>
+        [JsonProperty("requires")] public List<string> Requires { get; set; }
+
         /// <summary>Start values of the page variables, read as <c>page.name</c>.</summary>
         [JsonProperty("vars")] public Dictionary<string, string> Vars { get; set; }
 
@@ -210,6 +216,10 @@ namespace DVRAT
             page.SoftKeys = page.SoftKeys ?? new List<SoftKeyDefinition>();
             page.Vars = page.Vars ?? new Dictionary<string, string>();
             page.ResetOnLeave = page.ResetOnLeave ?? new List<string>();
+            page.Requires = page.Requires ?? new List<string>();
+
+            foreach (string id in page.Requires.Where(id => !IntegrationIds.All.Contains(id)))
+                problems.Add($"{fileName}: unknown integration \"{id}\" in \"requires\", expected one of {string.Join(", ", IntegrationIds.All)}");
 
             for (int i = 0; i < page.Rows.Count; i++)
                 CheckRow(page.Rows[i], $"{fileName}: row {i + 1}", knownWidgets, problems);

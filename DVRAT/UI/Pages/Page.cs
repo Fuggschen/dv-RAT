@@ -42,6 +42,9 @@ namespace DVRAT
         /// <summary>Page variables and the values they go back to when the tablet leaves this page and its subpages.</summary>
         public IReadOnlyDictionary<string, string> LeaveVars { get; protected set; } = new Dictionary<string, string>();
 
+        /// <summary>False while the page needs another mod that is not active. Menus, the Start menu and parent soft keys skip it.</summary>
+        public virtual bool Available => true;
+
         /// <summary>True for a page that only lists subpages. The Start menu shows them without the page.</summary>
         public virtual bool IsMenu => false;
 

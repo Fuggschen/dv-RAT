@@ -33,7 +33,7 @@ namespace DVRAT
 
         public IReadOnlyList<Page> Children(string parentId) =>
             _pages.Values
-                .Where(p => p.ParentId == parentId)
+                .Where(p => p.ParentId == parentId && p.Available)
                 .OrderBy(p => p.Order)
                 .ThenBy(p => p.Title)
                 .ToList();

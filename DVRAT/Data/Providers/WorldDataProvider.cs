@@ -24,21 +24,7 @@ namespace DVRAT
             Try("forecast", () => ReadForecast(data));
             // Must follow the forecast, which it adds temperatures to.
             DVSeasonsWeather.Read(data);
-            data.Integrations = new List<IntegrationStatus>
-            {
-                new IntegrationStatus { Name = "1500 V DC Catenary (2WE3)", State = CatenaryMods.WE3State },
-                new IntegrationStatus { Name = "1500 V DC Catenary (wire)", State = CatenaryWires.State },
-                new IntegrationStatus { Name = "Catenary for CCL", State = CatenaryMods.CclState },
-                new IntegrationStatus { Name = "DVSeasons", State = DVSeasonsWeather.State },
-                new IntegrationStatus { Name = "Junction Maintenance", State = JunctionDamage.State },
-                new IntegrationStatus { Name = "Passenger Jobs", State = RuralStations.State },
-                new IntegrationStatus { Name = "Persistent Jobs", State = SuspendedCars.State },
-                new IntegrationStatus { Name = "Realistic Brakes", State = RealisticBrakes.State },
-                new IntegrationStatus { Name = "Realistic Firing", State = RealisticFiring.State },
-                new IntegrationStatus { Name = "Solar Gadgets", State = SolarGadgetsPower.State },
-                new IntegrationStatus { Name = "Track Maintenance", State = TrackDamage.State },
-                new IntegrationStatus { Name = "WE-4U (traction battery)", State = WE4UBattery.State },
-            };
+            data.Integrations = Integrations.Read();
             Try("money", () => data.Money = SingletonBehaviour<Inventory>.Instance.PlayerMoney);
             Try("licenses", () => ReadLicenses(data));
             if (readFees)

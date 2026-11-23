@@ -3,6 +3,7 @@
   "title": "Electric",
   "parent": "loco",
   "order": 20,
+  "requires": [ "catenaryCcl", "catenaryWE3" ],
   "rows": [
     { "type": "text", "style": "dim", "text": "Loading train data...", "when": "!train.loaded" },
     { "type": "text", "style": "dim", "text": "This locomotive does not run on the overhead wire.", "when": "train.loaded && !electric.present" },

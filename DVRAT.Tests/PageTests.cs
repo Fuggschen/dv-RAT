@@ -167,6 +167,38 @@ public class PageDefinitionTests
     }
 
     [Fact]
+    public void ReportsUnknownRequiredIntegration()
+    {
+        var problems = new List<string>();
+
+        var page = PageDefinitions.Parse(@"{ ""id"": ""x"", ""requires"": [ ""realisticFiring"", ""firing"" ] }",
+            "x.json", PageDefinitions.WidgetNames, problems);
+
+        Assert.Equal(new[] { "realisticFiring", "firing" }, page.Requires);
+        Assert.Contains("\"firing\"", Assert.Single(problems));
+    }
+
+    [Fact]
+    public void FlagsOnlyActiveIntegrations()
+    {
+        var world = new WorldData
+        {
+            Integrations =
+            {
+                new IntegrationStatus { Id = IntegrationIds.RealisticFiring, State = IntegrationState.Active },
+                new IntegrationStatus { Id = IntegrationIds.SolarGadgets, State = IntegrationState.Failed },
+            },
+        };
+        var root = PageBindings.Build(null, null, null, world, new Dictionary<string, string>(), id => id);
+        var missing = new List<string>();
+
+        Assert.True(Template.Evaluate("integrations.realisticFiring", root, missing));
+        Assert.False(Template.Evaluate("integrations.solarGadgets", root, missing));
+        Assert.False(Template.Evaluate("integrations.trackMaintenance", root, missing));
+        Assert.Empty(missing);
+    }
+
+    [Fact]
     public void BrokenJsonAndMissingIdGiveNoPage()
     {
         var problems = new List<string>();
@@ -281,8 +313,8 @@ public class ShippedPageTests
             StationTrackDamage = { new DamagedSection { Track = "HB-1S", From = 40, To = 60, DamagePercent = 12, LimitKmh = 50 } },
             Integrations =
             {
-                new IntegrationStatus { Name = "Solar Gadgets", State = IntegrationState.Active },
-                new IntegrationStatus { Name = "DVSeasons", State = IntegrationState.Failed },
+                new IntegrationStatus { Id = IntegrationIds.SolarGadgets, Name = "Solar Gadgets", State = IntegrationState.Active },
+                new IntegrationStatus { Id = IntegrationIds.DVSeasons, Name = "DVSeasons", State = IntegrationState.Failed },
             },
             Stations = { new StationEntry { Id = "HB", Distance = 50 }, new StationEntry { Id = "SM", Distance = 4000 } },
             Forecast =

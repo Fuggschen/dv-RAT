@@ -3,6 +3,7 @@
   "title": "Firing",
   "parent": "loco",
   "order": 15,
+  "requires": [ "realisticFiring" ],
   "vars": { "view": "fire" },
   "rows": [
     { "type": "text", "style": "dim", "text": "Loading train data...", "when": "!train.loaded" },
