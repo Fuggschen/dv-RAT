@@ -185,7 +185,7 @@ namespace DVRAT
 
     public static class PageDefinitions
     {
-        public static readonly string[] RowTypes = { "text", "heading", "divider", "field", "pairs", "bar", "buttons", "checklist", "list", "menu", "widget" };
+        public static readonly string[] RowTypes = { "text", "heading", "divider", "field", "pairs", "bar", "buttons", "checklist", "list", "menu", "widget", "pageBreak" };
         public static readonly string[] Styles = { "normal", "dim", "highlight", "warning", "bold", "large" };
 
         /// <summary>Widget names from PageWidgets, listed here so tests run without Unity.</summary>

@@ -66,8 +66,18 @@ namespace DVRAT
             _widgets.Clear();
             _menu = null;
 
+            // Only the rows of the shown screen are built. Rows of the other screens add no updaters or soft keys.
+            _screens = _definition.Rows.Count(r => r?.Type == PageBreak) + 1;
+            int shown = Mathf.Clamp(StoredScreen(context), 0, _screens - 1);
+            int screen = 0;
             foreach (var row in _definition.Rows)
             {
+                if (row?.Type == PageBreak)
+                {
+                    screen++;
+                    continue;
+                }
+                if (screen != shown) continue;
                 try
                 {
                     BuildRow(row, context);
@@ -83,6 +93,32 @@ namespace DVRAT
 
         // Lets a refresh notice that a widget rebuilt the page.
         private int _builds;
+
+        private const string PageBreak = "pageBreak";
+        // Screens split by pageBreak rows. Starts on the first again when the page is opened, like lists.
+        private const string ScreenKey = TabletSession.ListKeyPrefix + "rows";
+        private int _screens = 1;
+
+        private int StoredScreen(PageContext context)
+        {
+            var view = context.View(Id);
+            return view != null && view.TryGetValue(ScreenKey, out string saved) && int.TryParse(saved, out int screen) ? screen : 0;
+        }
+
+        private IEnumerable<SoftKey> ScreenKeys(PageContext context)
+        {
+            if (_screens < 2) yield break;
+            int screen = Mathf.Clamp(StoredScreen(context), 0, _screens - 1);
+            yield return new SoftKey("Page\n-", () => ShowScreen(context, (screen + _screens - 1) % _screens), half: true, right: true);
+            yield return new SoftKey("Page\n+", () => ShowScreen(context, (screen + 1) % _screens), half: true, right: true);
+        }
+
+        private void ShowScreen(PageContext context, int screen)
+        {
+            var view = context.View(Id);
+            if (view != null) view[ScreenKey] = screen.ToString();
+            context.Rebuild();
+        }
 
         public override void Refresh(PageContext context)
         {
@@ -126,6 +162,7 @@ namespace DVRAT
             }
             // Paging keys are right keys, added after the page's own so they take the rightmost slot.
             keys.AddRange(_lists.Where(l => l.row.activeSelf).SelectMany(l => l.list.SoftKeys()));
+            keys.AddRange(ScreenKeys(context));
             if (_menu != null)
                 keys.AddRange(_menu.SoftKeys(context));
             // Without a menu row, each subpage gets a key. Home has none, the Start menu lists its pages.

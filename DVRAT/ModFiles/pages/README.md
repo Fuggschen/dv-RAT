@@ -49,6 +49,7 @@ Every row can have `"when": "<condition>"`; it is only shown while the condition
 | `text` | `text`, `style` | One line of text. |
 | `heading` | `text` | Bold section title. |
 | `divider` | | Thin line. |
+| `pageBreak` | | Starts a new screen. The page then gets `Page -` / `Page +` keys in the rightmost slot that switch between its screens; opening the page shows the first. A screen with a paged `list` or `menu` shows their keys too, so keep those on pages without breaks. |
 | `field` | `label`, `value`, `labelWidth`, `style`, `lines` | Label and value. The value may contain links: `[[station:{route.nextStationId}]]`. With `lines` (default 1) the row is that many lines tall and a long value wraps onto them. |
 | `pairs` | `items`, `labelWidth` | Several label/value pairs side by side: `[["Speed", "{train.speedKmh:F0} km/h"], ...]`. |
 | `bar` | `label`, `value`, `min`, `max`, `text`, `warnWhen`, `labelWidth` | A bar filled from `min` (default 0) to `max` (default 100). `value`, `min` and `max` are paths, numbers or arithmetic without braces: `"value": "loco.fuel.pct"`. `text` is shown after the bar. The bar turns red while `warnWhen` holds. |

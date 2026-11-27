@@ -31,6 +31,7 @@
         { "label": "Outline", "set": { "settings.buttons": "outline" }, "selectedWhen": "settings.buttons=outline" },
         { "label": "Pill", "set": { "settings.buttons": "pill" }, "selectedWhen": "settings.buttons=pill" }
       ] },
+    { "type": "pageBreak" },
     { "type": "heading", "text": "Yard" },
     { "type": "buttons", "label": "Combined",
       "buttons": [
