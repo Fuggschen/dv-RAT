@@ -405,9 +405,9 @@ namespace DVRAT
         public void PlayCapture(CaptureApp app)
         {
             if (app == null) return;
-            if (CaptureApps.IsThisGame(app.ProcessName))
+            if (CaptureApps.IsExcluded(app.ProcessName))
             {
-                RATMain.LogWarning($"PC Audio: {app.ProcessName} is the game itself; it cannot play through its own tablet");
+                RATMain.LogWarning($"PC Audio: {app.ProcessName} is the game or PC Audio's own helper; it cannot play through the tablet");
                 return;
             }
             BecomeSource();

@@ -89,19 +89,26 @@ namespace DVRAT
         // The game's own process; under Wine the Linux helper lists it as "DerailValley.exe".
         private static readonly string ThisGame = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
 
-        /// <summary>True for the game itself, which must not be captured: its sound would feed back, louder each time.</summary>
-        public static bool IsThisGame(string processName)
+        // PC Audio's own helpers, which play nothing of their own.
+        private static readonly string[] Helpers = { "ratcapture", "ratcapture-linux" };
+
+        /// <summary>
+        /// True for what PC Audio must not offer: the game itself, whose sound would feed back, louder each time,
+        /// and PC Audio's own helper.
+        /// </summary>
+        public static bool IsExcluded(string processName)
         {
             if (string.IsNullOrEmpty(processName)) return false;
             string name = processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                 ? processName.Substring(0, processName.Length - 4)
                 : processName;
-            return string.Equals(name, ThisGame, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(name, ThisGame, StringComparison.OrdinalIgnoreCase)
+                   || Array.Exists(Helpers, helper => string.Equals(name, helper, StringComparison.OrdinalIgnoreCase));
         }
 
         private static List<CaptureApp> Sorted(List<CaptureApp> apps)
         {
-            apps.RemoveAll(app => IsThisGame(app.ProcessName) || IsThisGame(app.DisplayName));
+            apps.RemoveAll(app => IsExcluded(app.ProcessName) || IsExcluded(app.DisplayName));
             apps.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.CurrentCultureIgnoreCase));
             return apps;
         }
