@@ -310,6 +310,9 @@ namespace DVRAT
                         Name = GameContent.LiveryName(trainCar.carLivery),
                         Cargo = trainCar.logicCar != null ? GameContent.CargoName(trainCar.logicCar.CurrentCargoTypeInCar) : null,
                         JobId = job?.ID,
+                        JobTypeShort = job != null ? JobDataProvider.GetJobTypeShort(job) : null,
+                        DestinationId = job?.chainData?.chainDestinationYardId,
+                        IsLoco = trainCar.IsLoco,
                         From = from,
                         To = to,
                         Kind = train.Contains(trainCar) ? TrackCarKind.Train
@@ -343,6 +346,9 @@ namespace DVRAT
                         Name = car.Name,
                         Cargo = car.Cargo,
                         JobId = car.Job?.ID,
+                        JobTypeShort = car.Job != null ? JobDataProvider.GetJobTypeShort(car.Job) : null,
+                        DestinationId = car.Job?.chainData?.chainDestinationYardId,
+                        IsLoco = car.IsLoco,
                         From = from,
                         To = to,
                         Kind = car.Job != null && ActiveJobStore.IsActive(car.Job.ID) ? TrackCarKind.Planned

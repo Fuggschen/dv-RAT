@@ -31,6 +31,13 @@
         { "label": "Outline", "set": { "settings.buttons": "outline" }, "selectedWhen": "settings.buttons=outline" },
         { "label": "Pill", "set": { "settings.buttons": "pill" }, "selectedWhen": "settings.buttons=pill" }
       ] },
+    { "type": "heading", "text": "Yard" },
+    { "type": "buttons", "label": "Combined",
+      "buttons": [
+        { "label": "Strip", "set": { "settings.combinedColors": "strip" }, "selectedWhen": "settings.combinedColors=strip" },
+        { "label": "Ring", "set": { "settings.combinedColors": "ring" }, "selectedWhen": "settings.combinedColors=ring" },
+        { "label": "Diagonal", "set": { "settings.combinedColors": "diagonal" }, "selectedWhen": "settings.combinedColors=diagonal" }
+      ] },
     { "type": "heading", "text": "Route" },
     { "type": "buttons",
       "buttons": [

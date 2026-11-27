@@ -63,6 +63,8 @@ namespace DVRAT
             ["brightness"] = "100",
             // Yard ID for the Station and Yard pages. Empty means the nearest.
             ["station"] = "",
+            // How the Yard page's Combined colors draw a car: strip, ring or diagonal.
+            ["combinedColors"] = "strip",
             // Percent, 0 to 100.
             ["mediaVolume"] = "80",
             // Last program PC Audio played, as "process|display name".

@@ -209,6 +209,15 @@ namespace DVRAT
         /// <summary>Offered or taken. Null without a job.</summary>
         public string JobId { get; set; }
 
+        /// <summary>Short job type such as "FH" or "SL". Null without a job.</summary>
+        public string JobTypeShort { get; set; }
+
+        /// <summary>Yard ID the job ends at. Null without a job.</summary>
+        public string DestinationId { get; set; }
+
+        /// <summary>Also set for locos in the tablet's train, whose kind is <see cref="TrackCarKind.Train"/>.</summary>
+        public bool IsLoco { get; set; }
+
         public float From { get; set; }
         public float To { get; set; }
         public TrackCarKind Kind { get; set; }

@@ -265,7 +265,7 @@ namespace DVRAT
             }
         }
 
-        private static string GetJobTypeShort(Job job)
+        internal static string GetJobTypeShort(Job job)
         {
             switch (job.jobType)
             {
