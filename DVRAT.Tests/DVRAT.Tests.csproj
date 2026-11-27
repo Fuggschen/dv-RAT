@@ -43,6 +43,7 @@
     <Compile Include="..\DVRAT\Audio\ToneChain.cs" Link="Linked\ToneChain.cs" />
     <Compile Include="..\DVRAT\Audio\MuffleChain.cs" Link="Linked\MuffleChain.cs" />
     <Compile Include="..\DVRAT\Audio\JitterBuffer.cs" Link="Linked\JitterBuffer.cs" />
+    <Compile Include="..\DVRAT\Audio\AudioPacer.cs" Link="Linked\AudioPacer.cs" />
     <Compile Include="..\DVRAT\Audio\SpeakerSettings.cs" Link="Linked\SpeakerSettings.cs" />
     <Compile Include="..\DVRAT\Audio\DevicePicker.cs" Link="Linked\DevicePicker.cs" />
     <Compile Include="..\DVRAT\Audio\Falloff.cs" Link="Linked\Falloff.cs" />

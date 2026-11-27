@@ -231,12 +231,29 @@ namespace DVRAT.Multiplayer
         private static System.Reflection.Assembly _codec;
         private static bool _codecFailed;
 
+        // DVRAT.Opus.OpusAudio: two 20 ms frames per packet.
+        private const double PacketMs = 40;
+        private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+
         public static IAudioEncoder CreateEncoder(string id)
         {
             // Packets are made on the reader thread, but the Multiplayer mod sends from the main thread only.
+            var pacer = new AudioPacer(PacketMs);
             Action<uint, uint, byte[]> send = (epoch, seq, data) =>
-                UnityMainThreadDispatcher.Enqueue(() => SendAudio(new RatAudioPacket { Id = id, Epoch = epoch, Seq = seq, Data = data }));
+            {
+                if (pacer.Push(epoch, seq, data))
+                    UnityMainThreadDispatcher.Enqueue(() => PumpAudio(id, pacer));
+            };
             return CreateCodec<IAudioEncoder>(EncoderType, send);
+        }
+
+        // The dispatcher runs what is enqueued during its run on the next frame.
+        private static void PumpAudio(string id, AudioPacer pacer)
+        {
+            bool more = pacer.Pump(Clock.ElapsedMilliseconds,
+                (epoch, seq, data) => SendAudio(new RatAudioPacket { Id = id, Epoch = epoch, Seq = seq, Data = data }));
+            if (more)
+                UnityMainThreadDispatcher.Enqueue(() => PumpAudio(id, pacer));
         }
 
         public static IAudioDecoder CreateDecoder() => CreateCodec<IAudioDecoder>(DecoderType);

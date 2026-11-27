@@ -807,6 +807,8 @@ namespace DVRAT
             _capture?.RemoveDestroyedOutputs();
             _network?.RemoveDestroyedOutputs();
             _capture?.Update();
+            // A live track holds silence until Update releases it.
+            _network?.Update();
             _source.mute = _devices.Count > 0;
             foreach (var device in _devices)
                 device.MasterVolume = _source.volume;

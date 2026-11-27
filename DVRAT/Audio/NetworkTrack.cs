@@ -21,6 +21,9 @@ namespace DVRAT
 
         public void Start(string name, IEnumerable<AudioSource> sources) => LaunchStream(() => _stream, name, sources);
 
+        // Packets come in real time, so a waiting Fill would stall Unity's streaming thread for every source.
+        protected override bool Live => true;
+
         protected override void EndGracefully() => _stream.End();
 
         protected override void OnErrorLine(string line)
